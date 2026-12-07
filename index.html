@@ -21,7 +21,7 @@
   rt{font-size:.5em}
 
   /* ===== header ===== */
-  header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--green);color:#fff}
+  header{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));background:var(--green);color:#fff}
   header h1{margin:0;font-size:clamp(18px,2.6vw,26px);letter-spacing:.04em;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   header h1 small{font-size:.6em;opacity:.85;margin-left:.6em;letter-spacing:0}
   .hbtn{border:2px solid rgba(255,255,255,.75);background:rgba(255,255,255,.12);color:#fff;border-radius:999px;padding:6px 14px;font-size:15px;min-height:40px;white-space:nowrap}
@@ -37,7 +37,9 @@
   #info{display:grid;grid-template-columns:1fr minmax(220px,1.3fr) 1fr;gap:10px;padding:6px 12px}
   .panel{background:var(--card);border:3px solid var(--line);border-radius:14px;padding:6px 10px;min-height:52px;cursor:pointer;transition:border-color .15s, background .15s;display:flex;flex-direction:column;justify-content:center}
   .panel.active{border-color:var(--accent);background:var(--accent-l)}
-  .panel .ptitle{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:bold}
+  .panel .ptitle{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font-size:15px;font-weight:bold}
+  .panel .ptitle > *{white-space:nowrap}
+  .panel .ptitle .nmw{white-space:nowrap}
   .panel .ptitle .tag{font-size:12px;font-weight:normal;background:var(--accent);color:#fff;border-radius:999px;padding:1px 8px;display:none}
   .panel.active .ptitle .tag{display:inline-block}
   .panel .ptitle .sum{margin-left:auto;font-weight:normal;font-size:13px;color:var(--sub)}
@@ -274,12 +276,12 @@
 
 <section id="info">
   <div class="panel" id="panel-L" data-side="L">
-    <div class="ptitle">ひだりの さら <span class="tag">ここに 入れる</span><span class="sum" id="sum-L"></span><button class="clear" data-clear="L">からにする</button></div>
+    <div class="ptitle"><span class="nmw">ひだりの さら</span> <span class="tag">ここに 入れる</span><span class="sum" id="sum-L"></span><button class="clear" data-clear="L">からにする</button></div>
     <div class="chips" id="chips-L"></div>
   </div>
   <div id="msg" aria-live="polite"></div>
   <div class="panel" id="panel-R" data-side="R">
-    <div class="ptitle">みぎの さら <span class="tag">ここに 入れる</span><span class="sum" id="sum-R"></span><button class="clear" data-clear="R">からにする</button></div>
+    <div class="ptitle"><span class="nmw">みぎの さら</span> <span class="tag">ここに 入れる</span><span class="sum" id="sum-R"></span><button class="clear" data-clear="R">からにする</button></div>
     <div class="chips" id="chips-R"></div>
   </div>
 </section>
@@ -332,6 +334,7 @@
       <input type="number" id="cG" min="0.1" max="3000" step="0.1" placeholder="重さ">g
       <button class="btn" id="cAdd">ついか</button>
     </div>
+    <div id="cErr" role="alert" style="color:#b03a3a;font-size:14px;min-height:1.2em"></div>
     <ul class="clist" id="cList"></ul>
 
     <h4>ものの 重さ（めやす）</h4>
@@ -715,7 +718,7 @@ function renderUI(){
   });
   document.querySelectorAll('.ucard .g').forEach(el => {
     const u = getUnit(el.dataset.u);
-    el.textContent = state.settings.gram ? (u.id === 'coin' ? '1こ 1g' : '1こ やく0.5g') : '';
+    el.textContent = state.settings.gram ? (u.id === 'coin' ? '1こ 1g' : 'やく0.5g') : '';
   });
   renderMsg();
 }
@@ -844,8 +847,15 @@ function renderRecords(){
     </ul>`;
 }
 $('#btnRec').onclick = () => { renderRecords(); $('#dlgRec').showModal(); };
+let clearArmed = null;
 $('#btnRecClear').onclick = () => {
-  if (!confirm('きろくを ぜんぶ けしますか？')) return;
+  const b = $('#btnRecClear');
+  if (!clearArmed){
+    b.textContent = 'もう一度 おすと けします';
+    clearArmed = setTimeout(() => { clearArmed = null; b.textContent = 'きろくを ぜんぶ けす'; }, 3000);
+    return;
+  }
+  clearTimeout(clearArmed); clearArmed = null; b.textContent = 'きろくを ぜんぶ けす';
   state.records = {}; save(); renderRecords(); renderMsg();
 };
 
@@ -862,8 +872,10 @@ Object.entries(SW).forEach(([id, k]) => {
 $('#btnSet').onclick = () => { renderSettings(); $('#dlgSet').showModal(); };
 $('#cAdd').onclick = () => {
   const name = $('#cName').value.trim(), g = parseFloat($('#cG').value);
-  if (!name){ alert('名前を 入れてください'); return; }
-  if (!(g > 0) || g > 3000){ alert('重さは 0.1〜3000 の あいだで 入れてください'); return; }
+  const err = $('#cErr');
+  if (!name){ err.textContent = '名前を 入れてください'; return; }
+  if (!(g > 0) || g > 3000){ err.textContent = '重さは 0.1〜3000 の あいだで 入れてください'; return; }
+  err.textContent = '';
   state.custom.push({ id:'c_' + Date.now().toString(36), name, g: Math.round(g * 10) / 10, color: COLORS[state.custom.length % COLORS.length] });
   $('#cName').value = ''; $('#cG').value = '';
   save(); buildPalette(); renderSettings(); changed();
